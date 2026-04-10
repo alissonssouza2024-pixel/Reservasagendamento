@@ -1,0 +1,65 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "alissoninformacoes2025@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt']) &&
+             data.uid == request.auth.uid &&
+             data.role in ['admin', 'user'];
+    }
+
+    function isValidReservation(data) {
+      return data.keys().hasAll(['id', 'date', 'pointId', 'shiftId', 'participants']) &&
+             data.participants is list &&
+             data.participants.size() <= 2;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+    
+    match /profiles/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) && isValidProfile(request.resource.data) && 
+                    (request.resource.data.role == 'user' || 
+                     (request.resource.data.role == 'admin' && request.auth.token.email == "alissoninformacoes2025@gmail.com" && request.auth.token.email_verified == true));
+      allow update: if (isOwner(userId) && request.resource.data.role == resource.data.role && isValidProfile(request.resource.data)) || isAdmin();
+    }
+
+    match /points/{pointId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /shifts/{shiftId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /reservations/{reservationId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidReservation(request.resource.data);
+      allow update: if isAuthenticated() && isValidReservation(request.resource.data);
+      allow delete: if isAdmin() || (isAuthenticated() && resource.data.participants[0].uid == request.auth.uid);
+    }
+  }
+}

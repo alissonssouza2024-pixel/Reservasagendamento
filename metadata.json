@@ -1,0 +1,6 @@
+{
+  "name": "Sistema de Testemunho Público",
+  "description": "Sistema de agendamento para testemunho público com carrinhos, permitindo reservas de horários e locais em tempo real.",
+  "version": "1.0.4",
+  "requestFramePermissions": []
+}
